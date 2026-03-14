@@ -1,0 +1,182 @@
+{
+  "name": "BacBo Realtime Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "triggerTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        }
+      },
+      "id": "cron_trigger",
+      "name": "Game Monitor Trigger",
+      "type": "n8n-nodes-base.cron",
+      "typeVersion": 1,
+      "position": [200, 300]
+    },
+    {
+      "parameters": {
+        "url": "https://www.bantubet.co.ao/pt/casino/slots",
+        "responseFormat": "string"
+      },
+      "id": "page_watcher",
+      "name": "Page Watcher",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [420, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "const simulatedResults = [\"Player\",\"Banker\",\"Banker\",\"Player\",\"Tie\",\"Player\"];\nreturn [{ json: { results: simulatedResults } }];"
+      },
+      "id": "result_extractor",
+      "name": "Extract Results",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [640, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "const data = items[0].json.results;\nconst buffer = data.slice(-50);\nreturn [{ json: { buffer } }];"
+      },
+      "id": "data_buffer",
+      "name": "Data Buffer",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [860, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "const buffer = items[0].json.buffer;\nlet streak = 1;\nfor (let i = buffer.length-1; i > 0; i--) {\n if(buffer[i] === buffer[i-1]) streak++;\n else break;\n}\nreturn [{ json: { buffer, streak } }];"
+      },
+      "id": "pattern_analyzer",
+      "name": "Pattern Analyzer",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [1080, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "const buffer = items[0].json.buffer;\nlet player = buffer.filter(x=>x==='Player').length;\nlet banker = buffer.filter(x=>x==='Banker').length;\nlet tie = buffer.filter(x=>x==='Tie').length;\n\nconst total = buffer.length;\n\nreturn [{\n json: {\n player_prob: player/total,\n banker_prob: banker/total,\n tie_prob: tie/total\n }\n}];"
+      },
+      "id": "probability_engine",
+      "name": "Probability Engine",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [1300, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "const p = items[0].json.player_prob;\nconst b = items[0].json.banker_prob;\n\nlet signal = \"Neutral\";\n\nif(p > b && p > 0.45) signal = \"Player\";\nif(b > p && b > 0.45) signal = \"Banker\";\n\nreturn [{ json: { signal, probabilities: items[0].json } }];"
+      },
+      "id": "signal_generator",
+      "name": "Signal Generator",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [1520, 300]
+    },
+    {
+      "parameters": {
+        "keepOnlySet": false,
+        "values": {
+          "string": [
+            {
+              "name": "log",
+              "value": "BacBo signal generated"
+            }
+          ]
+        }
+      },
+      "id": "log_output",
+      "name": "Log Output",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [1740, 300]
+    }
+  ],
+  "connections": {
+    "Game Monitor Trigger": {
+      "main": [
+        [
+          {
+            "node": "Page Watcher",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Page Watcher": {
+      "main": [
+        [
+          {
+            "node": "Extract Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Results": {
+      "main": [
+        [
+          {
+            "node": "Data Buffer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Data Buffer": {
+      "main": [
+        [
+          {
+            "node": "Pattern Analyzer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pattern Analyzer": {
+      "main": [
+        [
+          {
+            "node": "Probability Engine",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Probability Engine": {
+      "main": [
+        [
+          {
+            "node": "Signal Generator",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Signal Generator": {
+      "main": [
+        [
+          {
+            "node": "Log Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {},
+  "versionId": "1"
+}
